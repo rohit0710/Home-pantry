@@ -36,11 +36,7 @@ class PantryDaoTest {
         db.close()
     }
 
-    private suspend fun saveDish(
-        name: String,
-        meal: String = "Dinner",
-        items: List<Pair<String, String>> = emptyList(),
-    ): Dish {
+    private suspend fun saveDish(name: String, meal: String = "Dinner", items: List<Pair<String, String>> = emptyList()): Dish {
         val id = dao.insertDish(Dish(name = name, meal = meal))
         dao.insertIngredients(items.map { Ingredient(dishId = id, name = it.first, amount = it.second) })
         return dao.dish(id)!!
@@ -87,13 +83,13 @@ class PantryDaoTest {
         val dishA = saveDish("Dish A")
         val dishB = saveDish("Dish B")
         val dishC = saveDish("Dish C")
-        dao.insertPlanned(PlannedMeal(day = 100, dishId = dishA.id, missingCount = 0))
-        dao.insertPlanned(PlannedMeal(day = 101, dishId = dishB.id, missingCount = 2))
-        dao.insertPlanned(PlannedMeal(day = 102, dishId = dishC.id, missingCount = 0))
+        dao.insertPlanned(PlannedMeal(day = 100, dishId = dishA.id, missingCount = 0, meal = "Lunch"))
+        dao.insertPlanned(PlannedMeal(day = 101, dishId = dishB.id, missingCount = 2, meal = "Dinner"))
+        dao.insertPlanned(PlannedMeal(day = 102, dishId = dishC.id, missingCount = 0, meal = "Snack"))
 
         val midWeek = dao.planned(101, 101).first()
 
-        assertEquals(listOf("Dish B"), midWeek.map { it.dishName })
+        assertEquals(listOf("Dinner" to "Dish B"), midWeek.map { it.meal to it.dishName })
         assertEquals(listOf(2), midWeek.map { it.missingCount })
 
         val wholeWeek = dao.planned(100, 106).first()
@@ -101,16 +97,21 @@ class PantryDaoTest {
     }
 
     @Test
-    fun `clearDay removes only that day's meal`() = runTest {
+    fun `clearSlot removes only that day's slot`() = runTest {
         val dishA = saveDish("Dish A")
         val dishB = saveDish("Dish B")
-        dao.insertPlanned(PlannedMeal(day = 100, dishId = dishA.id, missingCount = 0))
-        dao.insertPlanned(PlannedMeal(day = 101, dishId = dishB.id, missingCount = 0))
+        val dishC = saveDish("Dish C")
+        dao.insertPlanned(PlannedMeal(day = 100, dishId = dishA.id, missingCount = 0, meal = "Lunch"))
+        dao.insertPlanned(PlannedMeal(day = 100, dishId = dishB.id, missingCount = 0, meal = "Dinner"))
+        dao.insertPlanned(PlannedMeal(day = 101, dishId = dishC.id, missingCount = 0, meal = "Lunch"))
 
-        dao.clearDay(100)
+        dao.clearSlot(100, "Lunch")
 
         val remaining = dao.planned(100, 106).first()
-        assertEquals(listOf(101L to "Dish B"), remaining.map { it.day to it.dishName })
+        assertEquals(
+            listOf(Triple(100L, "Dinner", "Dish B"), Triple(101L, "Lunch", "Dish C")),
+            remaining.map { Triple(it.day, it.meal, it.dishName) },
+        )
     }
 
     @Test
@@ -119,7 +120,7 @@ class PantryDaoTest {
         val dishes = names.map { saveDish(it) }
         // Plan them oldest-first: Six is planned last, so it must come first in recents.
         dishes.take(5).forEachIndexed { index, dish ->
-            dao.insertPlanned(PlannedMeal(day = 100L + index, dishId = dish.id, missingCount = 0))
+            dao.insertPlanned(PlannedMeal(day = 100L + index, dishId = dish.id, missingCount = 0, meal = "Dinner"))
         }
 
         val recents = dao.recentDishes().first()
@@ -145,7 +146,7 @@ class PantryDaoTest {
     @Test
     fun `deleting a dish cascades to its ingredients and planned meals`() = runTest {
         val dish = saveDish("Curry", items = listOf("Onions" to "2", "Chicken" to "500 g"))
-        dao.insertPlanned(PlannedMeal(day = 100, dishId = dish.id, missingCount = 2))
+        dao.insertPlanned(PlannedMeal(day = 100, dishId = dish.id, missingCount = 2, meal = "Dinner"))
 
         dao.deleteDish(dish.id)
 

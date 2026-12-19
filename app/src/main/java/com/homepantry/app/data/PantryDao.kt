@@ -33,14 +33,14 @@ interface PantryDao {
     suspend fun deleteDish(id: Long)
 
     @Query(
-        "SELECT p.id, p.day, p.dishId, p.missingCount, d.name AS dishName " +
+        "SELECT p.id, p.day, p.dishId, p.missingCount, p.meal, d.name AS dishName " +
             "FROM planned_meals p JOIN dishes d ON d.id = p.dishId " +
             "WHERE p.day BETWEEN :from AND :to"
     )
     fun planned(from: Long, to: Long): Flow<List<PlannedWithDish>>
 
-    @Query("DELETE FROM planned_meals WHERE day = :day")
-    suspend fun clearDay(day: Long)
+    @Query("DELETE FROM planned_meals WHERE day = :day AND meal = :meal")
+    suspend fun clearSlot(day: Long, meal: String)
 
     @Insert
     suspend fun insertPlanned(meal: PlannedMeal)
@@ -60,8 +60,11 @@ interface PantryDao {
     @Query("SELECT * FROM grocery_items WHERE bought = 0 AND LOWER(name) = LOWER(:name) LIMIT 1")
     suspend fun openItem(name: String): GroceryItem?
 
+    @Query("SELECT * FROM grocery_items WHERE id = :id")
+    suspend fun grocery(id: Long): GroceryItem?
+
     @Insert
-    suspend fun insertGrocery(item: GroceryItem)
+    suspend fun insertGrocery(item: GroceryItem): Long
 
     @Query("UPDATE grocery_items SET source = :source WHERE id = :id")
     suspend fun updateSource(id: Long, source: String)
@@ -71,4 +74,19 @@ interface PantryDao {
 
     @Query("DELETE FROM grocery_items WHERE bought = 1")
     suspend fun clearBought()
+
+    @Query("SELECT * FROM grocery_links WHERE day = :day AND meal = :meal")
+    suspend fun linksFor(day: Long, meal: String): List<GroceryLink>
+
+    @Query("DELETE FROM grocery_links WHERE day = :day AND meal = :meal")
+    suspend fun deleteLinks(day: Long, meal: String)
+
+    @Query("SELECT COUNT(*) FROM grocery_links WHERE groceryId = :groceryId")
+    suspend fun linkCount(groceryId: Long): Int
+
+    @Query("DELETE FROM grocery_items WHERE id = :id")
+    suspend fun deleteGrocery(id: Long)
+
+    @Insert
+    suspend fun insertLink(link: GroceryLink)
 }

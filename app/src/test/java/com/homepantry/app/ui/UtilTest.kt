@@ -2,10 +2,16 @@ package com.homepantry.app.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.Locale
 
 class WeekStartTest {
+
+    @Test
+    fun `with no argument weekStart returns the current week's Monday`() {
+        assertEquals(DayOfWeek.MONDAY, weekStart().dayOfWeek)
+    }
 
     @Test
     fun `a mid-week day rolls back to that week's Monday`() {

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Coverage gate: blocks this commit unless the unit tests pass AND line coverage
+# of the app logic (com.homepantry.app.data + the ui helpers) is at least the
+# minimum defined in app/build.gradle.kts ("coverageMin", default 0.97, goal 1.00).
+# Takes ~20-30s. Skip once with `git commit --no-verify` (discouraged).
+set -e
+export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}"
+exec ./gradlew coverageGate --no-daemon -q

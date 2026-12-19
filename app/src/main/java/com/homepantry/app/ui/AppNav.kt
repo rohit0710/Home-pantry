@@ -28,13 +28,14 @@ object Routes {
     const val WEEK = "week"
     const val DISHES = "dishes"
     const val GROCERY = "grocery"
-    const val ADD = "add/{day}"
-    const val INGREDIENTS = "ingredients/{day}/{dishId}"
-    const val NEW = "new?day={day}&name={name}"
+    const val ADD = "add/{day}/{meal}"
+    const val INGREDIENTS = "ingredients/{day}/{meal}/{dishId}"
+    const val NEW = "new?day={day}&meal={meal}&name={name}"
 
-    fun add(day: Long) = "add/$day"
-    fun ingredients(day: Long, dishId: Long) = "ingredients/$day/$dishId"
-    fun newDish(day: Long = -1L, name: String = "") = "new?day=$day&name=${Uri.encode(name)}"
+    fun add(day: Long, meal: String) = "add/$day/$meal"
+    fun ingredients(day: Long, meal: String, dishId: Long) = "ingredients/$day/$meal/$dishId"
+    fun newDish(day: Long = -1L, meal: String = "", name: String = "") =
+        "new?day=$day&meal=$meal&name=${Uri.encode(name)}"
 }
 
 private fun NavController.goTab(route: String) {
@@ -84,54 +85,71 @@ fun App(repo: Repository) {
             composable(Routes.WEEK) {
                 WeekScreen(
                     repo,
-                    onAdd = { day -> nav.navigate(Routes.add(day)) },
-                    onOpen = { day, dishId -> nav.navigate(Routes.ingredients(day, dishId)) },
+                    onAdd = { day, meal -> nav.navigate(Routes.add(day, meal)) },
+                    onOpen = { day, meal, dishId -> nav.navigate(Routes.ingredients(day, meal, dishId)) },
                     onGrocery = { nav.goTab(Routes.GROCERY) },
                 )
             }
             composable(
                 Routes.ADD,
-                arguments = listOf(navArgument("day") { type = NavType.LongType }),
+                arguments = listOf(
+                    navArgument("day") { type = NavType.LongType },
+                    navArgument("meal") { type = NavType.StringType },
+                ),
             ) { e ->
                 val day = e.arguments!!.getLong("day")
+                val meal = e.arguments!!.getString("meal").orEmpty()
                 AddDishScreen(
                     repo,
                     day = day,
+                    meal = meal,
                     onBack = { nav.popBackStack() },
-                    onPick = { dishId -> nav.navigate(Routes.ingredients(day, dishId)) },
-                    onNew = { name -> nav.navigate(Routes.newDish(day, name)) },
+                    onPick = { dishId -> nav.navigate(Routes.ingredients(day, meal, dishId)) },
+                    onNew = { name -> nav.navigate(Routes.newDish(day, meal, name)) },
                 )
             }
             composable(
                 Routes.INGREDIENTS,
                 arguments = listOf(
                     navArgument("day") { type = NavType.LongType },
+                    navArgument("meal") { type = NavType.StringType },
                     navArgument("dishId") { type = NavType.LongType },
                 ),
             ) { e ->
+                val day = e.arguments!!.getLong("day")
+                val meal = e.arguments!!.getString("meal").orEmpty()
                 IngredientsScreen(
                     repo,
-                    day = e.arguments!!.getLong("day"),
+                    day = day,
+                    meal = meal,
                     dishId = e.arguments!!.getLong("dishId"),
                     onBack = { nav.popBackStack() },
                     onDone = { hasMissing -> nav.backTo(if (hasMissing) Routes.GROCERY else Routes.WEEK) },
+                    onChangeDish = {
+                        nav.navigate(Routes.add(day, meal)) {
+                            popUpTo(Routes.INGREDIENTS) { inclusive = true }
+                        }
+                    },
                 )
             }
             composable(
                 Routes.NEW,
                 arguments = listOf(
                     navArgument("day") { type = NavType.LongType; defaultValue = -1L },
+                    navArgument("meal") { type = NavType.StringType; defaultValue = "" },
                     navArgument("name") { type = NavType.StringType; defaultValue = "" },
                 ),
             ) { e ->
                 val day = e.arguments!!.getLong("day")
+                val meal = e.arguments!!.getString("meal").orEmpty()
                 NewDishScreen(
                     repo,
                     initialName = e.arguments!!.getString("name").orEmpty(),
+                    defaultMeal = meal.ifBlank { "Dinner" },
                     onBack = { nav.popBackStack() },
                     onSaved = { dishId ->
                         if (day >= 0) {
-                            nav.navigate(Routes.ingredients(day, dishId)) {
+                            nav.navigate(Routes.ingredients(day, meal, dishId)) {
                                 popUpTo(Routes.NEW) { inclusive = true }
                             }
                         } else {

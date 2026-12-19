@@ -142,7 +142,7 @@ fun RowCard(
     }
 }
 
-fun Modifier.dashedBorder(color: Color = DashBorder, radius: Dp = 16.dp): Modifier = drawBehind {
+fun Modifier.dashedBorder(color: Color, radius: Dp = 16.dp): Modifier = drawBehind {
     drawRoundRect(
         color = color,
         cornerRadius = CornerRadius(radius.toPx()),

@@ -47,11 +47,12 @@ private class IngRow(name: String = "", amount: String = "") {
 fun NewDishScreen(
     repo: Repository,
     initialName: String,
+    defaultMeal: String = "Dinner",
     onBack: () -> Unit,
     onSaved: (dishId: Long) -> Unit,
 ) {
     var name by remember { mutableStateOf(initialName) }
-    var meal by remember { mutableStateOf("Dinner") }
+    var meal by remember { mutableStateOf(defaultMeal) }
     val rows = remember { mutableStateListOf(IngRow()) }
     val scope = rememberCoroutineScope()
     val canSave = name.isNotBlank() && rows.any { it.name.isNotBlank() }
@@ -105,7 +106,7 @@ fun NewDishScreen(
                 }
                 Surface(
                     onClick = { rows.add(IngRow()) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp).dashedBorder(radius = 12.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp).dashedBorder(DashBorder, radius = 12.dp),
                     shape = RoundedCornerShape(12.dp),
                     color = androidx.compose.ui.graphics.Color.Transparent,
                 ) {

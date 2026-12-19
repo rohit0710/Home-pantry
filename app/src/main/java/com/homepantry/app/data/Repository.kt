@@ -4,7 +4,8 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 
 val AISLES = listOf("Dairy", "Produce", "Pantry")
-val MEALS = listOf("Breakfast", "Lunch", "Dinner")
+/** Meal slots each day offers, and the values a dish can be tagged with. */
+val MEALS = listOf("Breakfast", "Lunch", "Dinner", "Snack")
 
 private val dairy = listOf("milk", "butter", "cream", "paneer", "curd", "yogurt", "yoghurt", "cheese", "ghee")
 private val produce = listOf(
@@ -46,26 +47,66 @@ class Repository(private val db: AppDatabase) {
             id
         }
 
-    /** Plans [dish] on [day] (replacing any dish already there) and puts [missing] on the grocery list. */
-    suspend fun planDish(day: Long, dish: Dish, missing: List<Ingredient>) {
+    /** Plans [dish] in [meal] on [day] (replacing any dish already in that slot) and puts
+     *  [missing] on the grocery list, dropping items the previous plan added that are no
+     *  longer needed. Returns how many items the plan leaves to buy. */
+    suspend fun planDish(day: Long, meal: String, dish: Dish, missing: List<Ingredient>): Int =
         db.withTransaction {
-            dao.clearDay(day)
-            dao.insertPlanned(PlannedMeal(day = day, dishId = dish.id, missingCount = missing.size))
-            missing.forEach { addGrocery(it.name, it.amount, dish.name) }
+            dao.clearSlot(day, meal)
+            dao.insertPlanned(PlannedMeal(day = day, dishId = dish.id, missingCount = missing.size, meal = meal))
+            unlink(day, meal)
+            missing.forEach { addGrocery(it.name, it.amount, dish.name, day, meal) }
+            missing.size
         }
+
+    /** Removes the planned [meal] on [day] and any grocery items only it still needed.
+     *  Returns how many grocery items were removed. */
+    suspend fun unplan(day: Long, meal: String): Int =
+        db.withTransaction {
+            dao.clearSlot(day, meal)
+            unlink(day, meal)
+        }
+
+    /** Drops the slot's grocery links; deletes unbought plan-added items that no other slot
+     *  needs. Items the user added by hand (source == null) and already-bought items are kept.
+     *  Returns how many grocery items were removed. */
+    private suspend fun unlink(day: Long, meal: String): Int {
+        val ids = dao.linksFor(day, meal).map { it.groceryId }.distinct()
+        dao.deleteLinks(day, meal)
+        var removed = 0
+        ids.forEach { id ->
+            if (dao.linkCount(id) == 0) {
+                val item = dao.grocery(id)
+                if (item != null && !item.bought && item.source != null) {
+                    dao.deleteGrocery(id)
+                    removed++
+                }
+            }
+        }
+        return removed
     }
 
-    suspend fun addGrocery(name: String, amount: String = "", source: String? = null) {
+    suspend fun addGrocery(
+        name: String,
+        amount: String = "",
+        source: String? = null,
+        day: Long? = null,
+        meal: String = "",
+    ) {
         val n = name.trim()
         if (n.isEmpty()) return
         val existing = dao.openItem(n)
         if (existing != null) {
-            if (source != null && existing.source?.contains(source) != true) {
+            if (day != null) dao.insertLink(GroceryLink(groceryId = existing.id, day = day, meal = meal))
+            // Only merge sources onto plan-added items: hand-added items stay hand-added
+            // (source == null) so reconciliation never deletes them.
+            if (source != null && existing.source != null && existing.source.contains(source) != true) {
                 dao.updateSource(existing.id, listOfNotNull(existing.source, source).joinToString(", "))
             }
             return
         }
-        dao.insertGrocery(GroceryItem(name = n, amount = amount, source = source, aisle = aisleFor(n)))
+        val id = dao.insertGrocery(GroceryItem(name = n, amount = amount, source = source, aisle = aisleFor(n)))
+        if (day != null) dao.insertLink(GroceryLink(groceryId = id, day = day, meal = meal))
     }
 
     suspend fun setBought(id: Long, bought: Boolean) = dao.setBought(id, bought)

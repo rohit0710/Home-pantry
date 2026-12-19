@@ -40,6 +40,7 @@ import java.time.LocalDate
 fun AddDishScreen(
     repo: Repository,
     day: Long,
+    meal: String,
     onBack: () -> Unit,
     onPick: (dishId: Long) -> Unit,
     onNew: (name: String) -> Unit,
@@ -53,7 +54,7 @@ fun AddDishScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Add a dish", LocalDate.ofEpochDay(day).longLabel().let { "For $it" }, onBack = onBack)
+        ScreenHeader("Add a dish", LocalDate.ofEpochDay(day).longLabel().let { "For $it · $meal" }, onBack = onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -77,7 +78,7 @@ fun AddDishScreen(
                     SectionLabel(if (matches.isEmpty()) "Add it once, reuse it forever" else "Not what you want?")
                     Surface(
                         onClick = { onNew(q) },
-                        modifier = Modifier.fillMaxWidth().dashedBorder(),
+                        modifier = Modifier.fillMaxWidth().dashedBorder(DashBorder),
                         shape = RoundedCornerShape(16.dp),
                         color = androidx.compose.ui.graphics.Color.Transparent,
                     ) {
